@@ -1,0 +1,27 @@
+# systemd unit: starts the server when the machine boots and restarts it if it
+# stops. Copy to /etc/systemd/system/scoreboard.service, then:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now scoreboard
+[Unit]
+Description=Scoreboard API
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+# A user with no rights beyond running this program.
+User=scoreboard
+Group=scoreboard
+ExecStart=/usr/local/bin/scoreboard-server
+# The settings, including DATABASE_URL with its password, live in this file,
+# readable only by root and the scoreboard user.
+EnvironmentFile=/etc/scoreboard/env
+Restart=on-failure
+RestartSec=2
+
+# Limit what the program can touch, in case it is ever broken into.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

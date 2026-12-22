@@ -1,0 +1,6 @@
+# Caddy sits in front of the server: it gets and renews the HTTPS certificate
+# by itself and passes requests on to the Go program on 127.0.0.1:8080.
+# Replace the address with your own domain.
+scores.example.com {
+	reverse_proxy 127.0.0.1:8080
+}
