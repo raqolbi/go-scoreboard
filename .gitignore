@@ -1,3 +1,6 @@
 # Programs built with go build
 /scoreboard
 *.exe
+
+# Local scores
+scores.json

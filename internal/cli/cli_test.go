@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -14,14 +15,32 @@ func run(t *testing.T, args ...string) (int, string, string) {
 	return code, out.String(), errOut.String()
 }
 
-func TestAdd(t *testing.T) {
-	code, out, _ := run(t, "add", "-player", "Rama", "-moves", "12", "-seconds", "75")
-	if code != 0 || !strings.Contains(out, "Valid score: Rama, 12 moves in 1:15 on easy.") {
+func TestAddAndList(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "scores.json")
+
+	code, out, _ := run(t, "add", "-file", file, "-player", "Rama", "-moves", "12", "-seconds", "75")
+	if code != 0 || !strings.Contains(out, "Saved score #1: Rama, 12 moves in 1:15 on easy.") {
 		t.Fatalf("add: code %d, output %q", code, out)
+	}
+	run(t, "add", "-file", file, "-player", "Ana", "-board", "hard", "-moves", "30", "-seconds", "90")
+
+	code, out, _ = run(t, "list", "-file", file)
+	if code != 0 {
+		t.Fatalf("list: code %d", code)
+	}
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	if len(lines) != 2 || !strings.HasPrefix(lines[0], "#1 Rama, 12 moves") || !strings.HasPrefix(lines[1], "#2 Ana, 30 moves") {
+		t.Errorf("list output:\n%s", out)
+	}
+
+	_, out, _ = run(t, "list", "-file", filepath.Join(t.TempDir(), "none.json"))
+	if !strings.Contains(out, "No scores yet.") {
+		t.Errorf("empty list output: %q", out)
 	}
 }
 
 func TestMistakes(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "scores.json")
 	tests := []struct {
 		args []string
 		code int
@@ -29,10 +48,11 @@ func TestMistakes(t *testing.T) {
 	}{
 		{nil, 2, "Usage:"},
 		{[]string{"remove"}, 2, `unknown command "remove"`},
-		{[]string{"add", "-moves", "12"}, 2, "player: is required"},
-		{[]string{"add", "-player", "Rama", "-moves", "3"}, 2, "moves: must be at least 8"},
-		{[]string{"add", "-player", "Rama", "-moves", "twelve"}, 2, "invalid value"},
-		{[]string{"add", "-player", "Rama", "Putra", "-moves", "12"}, 2, "put a name with spaces in quotes"},
+		{[]string{"add", "-file", file, "-moves", "12"}, 2, "player: is required"},
+		{[]string{"add", "-file", file, "-player", "Rama", "-moves", "3"}, 2, "moves: must be at least 8"},
+		{[]string{"add", "-file", file, "-player", "Rama", "-moves", "twelve"}, 2, "invalid value"},
+		{[]string{"add", "-file", file, "-player", "Rama", "Putra", "-moves", "12"}, 2, "put a name with spaces in quotes"},
+		{[]string{"add", "-file", filepath.Join(file, "missing", "scores.json"), "-player", "Rama", "-moves", "12"}, 1, "save scores"},
 	}
 	for _, tt := range tests {
 		code, _, errOut := run(t, tt.args...)

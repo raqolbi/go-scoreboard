@@ -9,14 +9,17 @@ import (
 	"io"
 
 	"github.com/raqolbi/go-scoreboard/internal/score"
+	"github.com/raqolbi/go-scoreboard/internal/store"
 )
 
 const usage = `scoreboard keeps the best scores of the memory game.
 
 Usage:
   scoreboard add  -player NAME -board easy|hard -moves N -seconds N
+  scoreboard list
 
-For now, add only checks the score. Saving comes next.
+Both commands use scores.json in the current folder. Use -file to choose
+another file.
 `
 
 // Exit codes: 0 means success. 2 is the usual code for a mistake in how the
@@ -38,6 +41,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	switch args[0] {
 	case "add":
 		err = add(args[1:], stdout, stderr)
+	case "list":
+		err = list(args[1:], stdout, stderr)
 	case "help", "-h", "-help", "--help":
 		fmt.Fprint(stdout, usage)
 		return exitOK
@@ -74,6 +79,7 @@ func add(args []string, stdout, stderr io.Writer) error {
 		board   = fs.String("board", "easy", "the `board`: easy or hard")
 		moves   = fs.Int("moves", 0, "the number of `moves`")
 		seconds = fs.Int("seconds", 0, "the time in `seconds`")
+		file    = fs.String("file", "scores.json", "the JSON `file` to keep scores in")
 	)
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -89,9 +95,38 @@ func add(args []string, stdout, stderr io.Writer) error {
 	if err := s.Validate(); err != nil {
 		return usageError{err.Error()}
 	}
-	s = s.Clean()
 
-	fmt.Fprintf(stdout, "Valid score: %s, %d moves in %s on %s.\n",
-		s.Player, s.Moves, score.FormatTime(s.Seconds), s.Board)
+	saved, err := store.NewFile(*file).Add(s.Clean())
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(stdout, "Saved score #%d: %s, %d moves in %s on %s.\n",
+		saved.ID, saved.Player, saved.Moves, score.FormatTime(saved.Seconds), saved.Board)
+	return nil
+}
+
+func list(args []string, stdout, stderr io.Writer) error {
+	fs := flag.NewFlagSet("list", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	file := fs.String("file", "scores.json", "the JSON `file` to keep scores in")
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return err
+		}
+		return usageError{err.Error()}
+	}
+
+	scores, err := store.NewFile(*file).All()
+	if err != nil {
+		return err
+	}
+	if len(scores) == 0 {
+		fmt.Fprintln(stdout, "No scores yet.")
+		return nil
+	}
+	for _, s := range scores {
+		fmt.Fprintf(stdout, "#%d %s, %d moves in %s on %s, %s\n",
+			s.ID, s.Player, s.Moves, score.FormatTime(s.Seconds), s.Board, s.CreatedAt.Local().Format("2006-01-02"))
+	}
 	return nil
 }

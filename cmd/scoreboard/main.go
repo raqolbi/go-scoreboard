@@ -1,6 +1,7 @@
-// Command scoreboard checks scores typed in the terminal.
+// Command scoreboard adds and lists scores from the terminal.
 //
 //	scoreboard add -player Rama -board easy -moves 12 -seconds 40
+//	scoreboard list
 package main
 
 import (

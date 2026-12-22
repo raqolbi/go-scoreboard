@@ -6,6 +6,7 @@ package score
 import (
 	"fmt"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -47,10 +48,12 @@ const (
 
 // Score is one finished game.
 type Score struct {
-	Player  string
-	Board   Board
-	Moves   int
-	Seconds int
+	ID        int64     `json:"id"`
+	Player    string    `json:"player"`
+	Board     Board     `json:"board"`
+	Moves     int       `json:"moves"`
+	Seconds   int       `json:"seconds"`
+	CreatedAt time.Time `json:"createdAt"`
 }
 
 // FieldError says which field of a score is wrong and why.
