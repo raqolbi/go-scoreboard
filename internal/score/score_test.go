@@ -86,3 +86,32 @@ func TestFormatTime(t *testing.T) {
 		}
 	}
 }
+
+// FuzzValidate feeds Validate random input. It must never crash, and any
+// score it accepts must really be inside the limits. The board is picked with
+// a bool, so the fuzzer spends its time on names and numbers that matter;
+// TestValidate already covers boards that do not exist.
+func FuzzValidate(f *testing.F) {
+	f.Add("Rama", false, 12, 40)
+	f.Add("", true, 0, -1)
+	f.Add("\xff\xfe", true, 99999, 99999)
+	f.Fuzz(func(t *testing.T, player string, hard bool, moves, seconds int) {
+		s := Score{Player: player, Board: Easy, Moves: moves, Seconds: seconds}
+		if hard {
+			s.Board = Hard
+		}
+		if s.Validate() != nil {
+			return
+		}
+		c := s.Clean()
+		if c.Player == "" || len([]rune(c.Player)) > MaxPlayerLength {
+			t.Errorf("accepted player %q", player)
+		}
+		if c.Moves < c.Board.Pairs() || c.Moves > MaxMoves {
+			t.Errorf("accepted %d moves on the %s board", moves, c.Board)
+		}
+		if c.Seconds < 0 || c.Seconds > MaxSeconds {
+			t.Errorf("accepted %d seconds", seconds)
+		}
+	})
+}

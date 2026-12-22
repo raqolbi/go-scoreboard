@@ -1,0 +1,64 @@
+# Runs on GitHub for every push and pull request: format, vet, tests (with a
+# real PostgreSQL and the race detector), a short fuzz run, lint, and a check
+# for known security problems in Go and in the packages this project uses.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: scoreboard
+          POSTGRES_PASSWORD: scoreboard
+          POSTGRES_DB: scoreboard
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U scoreboard"
+          --health-interval 2s --health-timeout 3s --health-retries 15
+    env:
+      SCOREBOARD_TEST_DATABASE_URL: postgres://scoreboard:scoreboard@localhost:5432/scoreboard?sslmode=disable
+    steps:
+      - uses: actions/checkout@v7
+
+      # The go line in go.mod says which Go version to use.
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Formatting
+        run: |
+          if [ -n "$(gofmt -l .)" ]; then
+            gofmt -l .
+            echo "Run gofmt -w . and commit the result."
+            exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Tests
+        run: go test -race -count=1 ./...
+
+      - name: Fuzz the score checks
+        run: go test -run='^$' -fuzz=FuzzValidate -fuzztime=20s ./internal/score
+
+      - name: Lint
+        # A full version number: this action has no v10 tag to follow yet.
+        uses: golangci/golangci-lint-action@v10.0.0
+        with:
+          version: v2.16
+
+      - name: Known vulnerabilities
+        uses: golang/govulncheck-action@v1
+        with:
+          go-version-file: go.mod
