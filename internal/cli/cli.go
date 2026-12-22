@@ -72,6 +72,20 @@ type usageError struct{ msg string }
 
 func (e usageError) Error() string { return e.msg }
 
+// storeFlags adds -file to a command and opens the chosen store.
+type storeFlags struct {
+	file string
+}
+
+func (sf *storeFlags) register(fs *flag.FlagSet) {
+	fs.StringVar(&sf.file, "file", "scores.json", "the JSON `file` to keep scores in")
+}
+
+// open returns the store to use. Commands only see the Store interface.
+func (sf *storeFlags) open() store.Store {
+	return store.NewFile(sf.file)
+}
+
 func add(args []string, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet("add", flag.ContinueOnError)
 	fs.SetOutput(stderr)
@@ -80,8 +94,9 @@ func add(args []string, stdout, stderr io.Writer) error {
 		board   = fs.String("board", "easy", "the `board`: easy or hard")
 		moves   = fs.Int("moves", 0, "the number of `moves`")
 		seconds = fs.Int("seconds", 0, "the time in `seconds`")
-		file    = fs.String("file", "scores.json", "the JSON `file` to keep scores in")
+		sf      storeFlags
 	)
+	sf.register(fs)
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return err
@@ -97,7 +112,7 @@ func add(args []string, stdout, stderr io.Writer) error {
 		return usageError{err.Error()}
 	}
 
-	saved, err := store.NewFile(*file).Add(s.Clean())
+	saved, err := sf.open().Add(s.Clean())
 	if err != nil {
 		return err
 	}
@@ -112,8 +127,9 @@ func list(args []string, stdout, stderr io.Writer) error {
 	var (
 		board = fs.String("board", "easy", "the `board`: easy or hard")
 		limit = fs.Int("limit", 10, "how many scores to show (`N`)")
-		file  = fs.String("file", "scores.json", "the JSON `file` to keep scores in")
+		sf    storeFlags
 	)
+	sf.register(fs)
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return err
@@ -128,7 +144,7 @@ func list(args []string, stdout, stderr io.Writer) error {
 		return usageError{"-limit must be at least 1"}
 	}
 
-	scores, err := store.NewFile(*file).Top(b, *limit)
+	scores, err := sf.open().Top(b, *limit)
 	if err != nil {
 		return err
 	}

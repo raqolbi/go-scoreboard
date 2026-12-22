@@ -9,10 +9,17 @@ import (
 	"github.com/raqolbi/go-scoreboard/internal/score"
 )
 
-func TestFile(t *testing.T) {
-	f := NewFile(filepath.Join(t.TempDir(), "scores.json"))
+// Every kind of store must behave the same, so they all run the same checks.
+func TestMemory(t *testing.T) { checkStore(t, NewMemory()) }
 
-	empty, err := f.Top(score.Easy, 10)
+func TestFile(t *testing.T) {
+	checkStore(t, NewFile(filepath.Join(t.TempDir(), "scores.json")))
+}
+
+func checkStore(t *testing.T, s Store) {
+	t.Helper()
+
+	empty, err := s.Top(score.Easy, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -22,7 +29,7 @@ func TestFile(t *testing.T) {
 
 	add := func(player string, board score.Board, moves, seconds int) score.Score {
 		t.Helper()
-		saved, err := f.Add(score.Score{Player: player, Board: board, Moves: moves, Seconds: seconds})
+		saved, err := s.Add(score.Score{Player: player, Board: board, Moves: moves, Seconds: seconds})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -36,7 +43,7 @@ func TestFile(t *testing.T) {
 	add("best", score.Easy, 9, 60)
 	add("fast", score.Easy, 10, 30)
 
-	got, err := f.Top(score.Easy, 2)
+	got, err := s.Top(score.Easy, 2)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +51,7 @@ func TestFile(t *testing.T) {
 		t.Errorf("Top(easy, 2) = %+v, want best then fast", got)
 	}
 
-	hard, err := f.Top(score.Hard, 10)
+	hard, err := s.Top(score.Hard, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +59,7 @@ func TestFile(t *testing.T) {
 		t.Errorf("Top(hard) = %+v, want only the hard score", hard)
 	}
 
-	if _, err := f.Top(score.Easy, 0); !errors.Is(err, ErrLimit) {
+	if _, err := s.Top(score.Easy, 0); !errors.Is(err, ErrLimit) {
 		t.Errorf("Top with limit 0: got %v, want ErrLimit", err)
 	}
 }
