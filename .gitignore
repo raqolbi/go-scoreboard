@@ -3,8 +3,9 @@
 /scoreboard-server
 *.exe
 
-# Local scores
+# Local scores and settings
 scores.json
+.env
 
 # Test coverage
 coverage.out

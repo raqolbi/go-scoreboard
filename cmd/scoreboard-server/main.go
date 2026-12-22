@@ -1,45 +1,42 @@
 // Command scoreboard-server runs the scoreboard API.
 //
-// It keeps the scores in PostgreSQL. Set DATABASE_URL to the database's
-// address before starting it.
+// It reads its settings from environment variables (see internal/config),
+// updates the database, and serves requests.
 package main
 
 import (
 	"context"
-	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
 
 	"github.com/raqolbi/go-scoreboard/internal/api"
+	"github.com/raqolbi/go-scoreboard/internal/config"
 	"github.com/raqolbi/go-scoreboard/internal/db"
 	"github.com/raqolbi/go-scoreboard/internal/store"
 	"github.com/raqolbi/go-scoreboard/migrations"
 )
 
 func main() {
-	// One JSON object per log line: easy to read for a person, and for the
-	// tools that collect logs on a server.
-	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
-
-	if err := run(log); err != nil {
-		log.Error("server stopped", "error", err)
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, "scoreboard-server:", err)
 		os.Exit(1)
 	}
 }
 
-// run does the real work. Returning an error, instead of calling os.Exit
-// here, lets the deferred pool.Close run.
-func run(log *slog.Logger) error {
-	ctx := context.Background()
-
-	// Part 19 gathers this and the other settings in one place.
-	url := os.Getenv("DATABASE_URL")
-	if url == "" {
-		return errors.New("DATABASE_URL is not set")
+func run() error {
+	cfg, err := config.Load(os.Getenv)
+	if err != nil {
+		return err
 	}
 
-	pool, err := db.Open(ctx, url)
+	// One JSON object per log line: easy to read for a person, and for the
+	// tools that collect logs on a server.
+	log := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel}))
+	ctx := context.Background()
+
+	pool, err := db.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return err
 	}
@@ -54,10 +51,9 @@ func run(log *slog.Logger) error {
 	}
 
 	app := api.New(store.NewPostgres(pool), log, api.Options{
-		// The Svelte game's development server. Part 19 turns this into a setting.
-		AllowedOrigins: []string{"http://localhost:5173"},
+		AllowedOrigins: cfg.AllowedOrigins,
 	})
 
-	log.Info("listening", "addr", ":8080")
-	return http.ListenAndServe(":8080", app.Handler())
+	log.Info("listening", "addr", cfg.Addr)
+	return http.ListenAndServe(cfg.Addr, app.Handler())
 }
