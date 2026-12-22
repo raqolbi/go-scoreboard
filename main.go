@@ -1,66 +1,75 @@
-// The scoreboard program. Now it checks a score and makes decisions about it.
+// The scoreboard program. Its work is now split into functions with names.
 package main
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+	"strconv"
+)
 
 func main() {
 	player := "Rama"
 	board := "hard"
-	moves := 25
+	movesText := "25" // typed in by a player, so it arrives as text
 	seconds := 140
 
-	// switch compares board with each case and runs the first one that matches.
-	var pairs int
-	switch board {
-	case "easy":
-		pairs = 8
-	case "hard":
-		pairs = 18
-	default:
-		fmt.Println("Unknown board:", board)
-		return // leaves main, which ends the program
-	}
-
-	// if runs its block only when the condition is true.
-	if moves < pairs {
-		fmt.Printf("%d moves is impossible: the %s board has %d pairs.\n", moves, board, pairs)
+	// strconv.Atoi turns text into a whole number. It returns two values:
+	// the number, and an error that is nil when everything went well.
+	moves, err := strconv.Atoi(movesText)
+	if err != nil {
+		fmt.Println("Moves must be a whole number:", err)
 		return
 	}
 
-	fmt.Printf("%s finished the %s board in %d moves.\n", player, board, moves)
+	if err := validate(board, moves, seconds); err != nil {
+		fmt.Println("Score not accepted:", err)
+		return
+	}
 
-	// if, else if, else: exactly one of the three blocks runs.
-	extra := moves - pairs
-	var stars int
+	fmt.Printf("%s finished the %s board in %d moves, in %s.\n", player, board, moves, formatTime(seconds))
+	fmt.Println("Stars:", stars(moves, pairs(board)))
+}
+
+// pairs returns the number of pairs on a board, or 0 for a board that does not exist.
+func pairs(board string) int {
+	switch board {
+	case "easy":
+		return 8
+	case "hard":
+		return 18
+	default:
+		return 0
+	}
+}
+
+// validate returns nil when the score is possible, or an error that says what is wrong.
+func validate(board string, moves, seconds int) error {
+	minimum := pairs(board)
+	if minimum == 0 {
+		return errors.New(`board must be "easy" or "hard"`)
+	}
+	if moves < minimum {
+		return fmt.Errorf("moves must be at least %d on the %s board", minimum, board)
+	}
+	if seconds < 0 {
+		return errors.New("seconds cannot be negative")
+	}
+	return nil
+}
+
+// stars rates a game from 1 to 3 by how many moves it took beyond the minimum.
+func stars(moves, minimum int) int {
+	extra := moves - minimum
 	if extra == 0 {
-		stars = 3
-		fmt.Println("A perfect game!")
-	} else if extra <= pairs {
-		stars = 2
-		fmt.Println("A good game.")
-	} else {
-		stars = 1
-		fmt.Println("Keep practising.")
+		return 3
 	}
+	if extra <= minimum {
+		return 2
+	}
+	return 1
+}
 
-	// This for repeats its block once per star: i counts 0, 1, 2, ... while i < stars.
-	for i := 0; i < stars; i++ {
-		fmt.Print("*")
-	}
-	fmt.Println()
-
-	// && means "and": both sides must be true.
-	if seconds < 60 && stars >= 2 {
-		fmt.Println("Fast, too!")
-	}
-
-	// A for with only a condition repeats as long as the condition is true.
-	// Here it takes away whole minutes until less than one is left.
-	minutes := 0
-	rest := seconds
-	for rest >= 60 {
-		rest -= 60
-		minutes++
-	}
-	fmt.Printf("Time: %d:%02d\n", minutes, rest)
+// formatTime shows seconds as minutes and seconds, for example 75 as "1:15".
+func formatTime(seconds int) string {
+	return fmt.Sprintf("%d:%02d", seconds/60, seconds%60)
 }
