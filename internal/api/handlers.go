@@ -55,7 +55,7 @@ func (s *Server) handleAddScore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	saved, err := s.store.Add(sc.Clean())
+	saved, err := s.store.Add(r.Context(), sc.Clean())
 	if err != nil {
 		s.serverError(w, r, err)
 		return
@@ -90,7 +90,7 @@ func (s *Server) handleTopScores(w http.ResponseWriter, r *http.Request) {
 		limit = n
 	}
 
-	scores, err := s.store.Top(board, limit)
+	scores, err := s.store.Top(r.Context(), board, limit)
 	if err != nil {
 		s.serverError(w, r, err)
 		return

@@ -4,6 +4,7 @@
 package store
 
 import (
+	"context"
 	"errors"
 
 	"github.com/raqolbi/go-scoreboard/internal/score"
@@ -13,9 +14,9 @@ import (
 type Store interface {
 	// Add saves a score that has already been validated and returns it with
 	// its new ID and time.
-	Add(s score.Score) (score.Score, error)
+	Add(ctx context.Context, s score.Score) (score.Score, error)
 	// Top returns at most limit scores for one board, best first.
-	Top(board score.Board, limit int) ([]score.Score, error)
+	Top(ctx context.Context, board score.Board, limit int) ([]score.Score, error)
 }
 
 // ErrLimit is returned by Top when limit is not a positive number.

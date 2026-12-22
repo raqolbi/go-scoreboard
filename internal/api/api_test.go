@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -146,7 +147,7 @@ func TestRequestID(t *testing.T) {
 // panicStore crashes on every call, to test withRecover.
 type panicStore struct{ store.Store }
 
-func (panicStore) Top(score.Board, int) ([]score.Score, error) { panic("boom") }
+func (panicStore) Top(context.Context, score.Board, int) ([]score.Score, error) { panic("boom") }
 
 func TestRecover(t *testing.T) {
 	s := New(panicStore{}, slog.New(slog.DiscardHandler), Options{})
@@ -159,7 +160,7 @@ func TestRecover(t *testing.T) {
 // failingStore fails like a broken database, to test error answers.
 type failingStore struct{ store.Store }
 
-func (failingStore) Top(score.Board, int) ([]score.Score, error) {
+func (failingStore) Top(context.Context, score.Board, int) ([]score.Score, error) {
 	return nil, errors.New(`ERROR: relation "scores" does not exist (SQLSTATE 42P01)`)
 }
 

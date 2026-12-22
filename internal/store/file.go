@@ -1,12 +1,14 @@
 package store
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/raqolbi/go-scoreboard/internal/score"
@@ -17,6 +19,7 @@ import (
 // few thousand scores on one computer, and too slow for a busy server.
 type File struct {
 	path string
+	mu   sync.Mutex
 	now  func() time.Time
 }
 
@@ -25,7 +28,10 @@ func NewFile(path string) *File {
 	return &File{path: path, now: time.Now}
 }
 
-func (f *File) Add(s score.Score) (score.Score, error) {
+func (f *File) Add(ctx context.Context, s score.Score) (score.Score, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
 	all, err := f.load()
 	if err != nil {
 		return score.Score{}, err
@@ -44,10 +50,13 @@ func (f *File) Add(s score.Score) (score.Score, error) {
 	return s, nil
 }
 
-func (f *File) Top(board score.Board, limit int) ([]score.Score, error) {
+func (f *File) Top(ctx context.Context, board score.Board, limit int) ([]score.Score, error) {
 	if limit < 1 {
 		return nil, ErrLimit
 	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
 	all, err := f.load()
 	if err != nil {
 		return nil, err

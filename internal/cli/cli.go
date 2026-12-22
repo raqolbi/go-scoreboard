@@ -3,6 +3,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -33,7 +34,7 @@ const (
 
 // Run runs the program with args (without the program's own name) and returns
 // the exit code.
-func Run(args []string, stdout, stderr io.Writer) int {
+func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
 		fmt.Fprint(stderr, usage)
 		return exitUsage
@@ -41,9 +42,9 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	var err error
 	switch args[0] {
 	case "add":
-		err = add(args[1:], stdout, stderr)
+		err = add(ctx, args[1:], stdout, stderr)
 	case "list":
-		err = list(args[1:], stdout, stderr)
+		err = list(ctx, args[1:], stdout, stderr)
 	case "help", "-h", "-help", "--help":
 		fmt.Fprint(stdout, usage)
 		return exitOK
@@ -86,7 +87,7 @@ func (sf *storeFlags) open() store.Store {
 	return store.NewFile(sf.file)
 }
 
-func add(args []string, stdout, stderr io.Writer) error {
+func add(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet("add", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	var (
@@ -112,7 +113,7 @@ func add(args []string, stdout, stderr io.Writer) error {
 		return usageError{err.Error()}
 	}
 
-	saved, err := sf.open().Add(s.Clean())
+	saved, err := sf.open().Add(ctx, s.Clean())
 	if err != nil {
 		return err
 	}
@@ -121,7 +122,7 @@ func add(args []string, stdout, stderr io.Writer) error {
 	return nil
 }
 
-func list(args []string, stdout, stderr io.Writer) error {
+func list(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet("list", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	var (
@@ -144,7 +145,7 @@ func list(args []string, stdout, stderr io.Writer) error {
 		return usageError{"-limit must be at least 1"}
 	}
 
-	scores, err := sf.open().Top(b, *limit)
+	scores, err := sf.open().Top(ctx, b, *limit)
 	if err != nil {
 		return err
 	}
