@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/raqolbi/go-scoreboard/internal/score"
@@ -46,9 +47,32 @@ func (f *File) Add(s score.Score) (score.Score, error) {
 	return s, nil
 }
 
-// All returns every saved score, in the order they were added.
-func (f *File) All() ([]score.Score, error) {
-	return f.load()
+// Top returns at most limit scores for one board, best first.
+func (f *File) Top(board score.Board, limit int) ([]score.Score, error) {
+	if limit < 1 {
+		return nil, ErrLimit
+	}
+	all, err := f.load()
+	if err != nil {
+		return nil, err
+	}
+	return top(all, board, limit), nil
+}
+
+// top picks the scores of one board from all, sorts them and keeps the first
+// limit. It copies them, so the caller can never change the stored ones.
+func top(all []score.Score, board score.Board, limit int) []score.Score {
+	result := []score.Score{}
+	for _, s := range all {
+		if s.Board == board {
+			result = append(result, s)
+		}
+	}
+	slices.SortFunc(result, score.Compare)
+	if len(result) > limit {
+		result = result[:limit]
+	}
+	return result
 }
 
 // load reads every score from the file. A missing file means no scores yet.

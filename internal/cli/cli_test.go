@@ -22,19 +22,20 @@ func TestAddAndList(t *testing.T) {
 	if code != 0 || !strings.Contains(out, "Saved score #1: Rama, 12 moves in 1:15 on easy.") {
 		t.Fatalf("add: code %d, output %q", code, out)
 	}
-	run(t, "add", "-file", file, "-player", "Ana", "-board", "hard", "-moves", "30", "-seconds", "90")
+	run(t, "add", "-file", file, "-player", "Ana", "-moves", "10", "-seconds", "90")
+	run(t, "add", "-file", file, "-player", "Hard", "-board", "hard", "-moves", "30", "-seconds", "90")
 
 	code, out, _ = run(t, "list", "-file", file)
 	if code != 0 {
 		t.Fatalf("list: code %d", code)
 	}
 	lines := strings.Split(strings.TrimSpace(out), "\n")
-	if len(lines) != 2 || !strings.HasPrefix(lines[0], "#1 Rama, 12 moves") || !strings.HasPrefix(lines[1], "#2 Ana, 30 moves") {
+	if len(lines) != 3 || !strings.HasPrefix(lines[1], "1  Ana") || !strings.HasPrefix(lines[2], "2  Rama") {
 		t.Errorf("list output:\n%s", out)
 	}
 
-	_, out, _ = run(t, "list", "-file", filepath.Join(t.TempDir(), "none.json"))
-	if !strings.Contains(out, "No scores yet.") {
+	_, out, _ = run(t, "list", "-file", filepath.Join(t.TempDir(), "none.json"), "-board", "hard")
+	if !strings.Contains(out, "No scores on the hard board yet.") {
 		t.Errorf("empty list output: %q", out)
 	}
 }
@@ -53,6 +54,8 @@ func TestMistakes(t *testing.T) {
 		{[]string{"add", "-file", file, "-player", "Rama", "-moves", "twelve"}, 2, "invalid value"},
 		{[]string{"add", "-file", file, "-player", "Rama", "Putra", "-moves", "12"}, 2, "put a name with spaces in quotes"},
 		{[]string{"add", "-file", filepath.Join(file, "missing", "scores.json"), "-player", "Rama", "-moves", "12"}, 1, "save scores"},
+		{[]string{"list", "-file", file, "-board", "medium"}, 2, "-board must be"},
+		{[]string{"list", "-file", file, "-limit", "0"}, 2, "-limit must be"},
 	}
 	for _, tt := range tests {
 		code, _, errOut := run(t, tt.args...)

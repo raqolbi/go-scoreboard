@@ -2,8 +2,10 @@ package score
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestValidate(t *testing.T) {
@@ -52,6 +54,27 @@ func TestValidate(t *testing.T) {
 				t.Errorf("expected field %q, got %q (%v)", tt.field, fe.Field, err)
 			}
 		})
+	}
+}
+
+func TestCompare(t *testing.T) {
+	day := time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC)
+	scores := []Score{
+		{Player: "slow", Moves: 10, Seconds: 90, CreatedAt: day},
+		{Player: "late", Moves: 10, Seconds: 30, CreatedAt: day.Add(time.Hour)},
+		{Player: "many", Moves: 14, Seconds: 5, CreatedAt: day},
+		{Player: "best", Moves: 9, Seconds: 60, CreatedAt: day},
+		{Player: "early", Moves: 10, Seconds: 30, CreatedAt: day},
+	}
+	slices.SortFunc(scores, Compare)
+
+	var got []string
+	for _, s := range scores {
+		got = append(got, s.Player)
+	}
+	want := []string{"best", "early", "late", "slow", "many"}
+	if !slices.Equal(got, want) {
+		t.Errorf("order = %v, want %v", got, want)
 	}
 }
 

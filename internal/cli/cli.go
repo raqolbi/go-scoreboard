@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"text/tabwriter"
 
 	"github.com/raqolbi/go-scoreboard/internal/score"
 	"github.com/raqolbi/go-scoreboard/internal/store"
@@ -16,7 +17,7 @@ const usage = `scoreboard keeps the best scores of the memory game.
 
 Usage:
   scoreboard add  -player NAME -board easy|hard -moves N -seconds N
-  scoreboard list
+  scoreboard list [-board easy|hard] [-limit N]
 
 Both commands use scores.json in the current folder. Use -file to choose
 another file.
@@ -108,25 +109,40 @@ func add(args []string, stdout, stderr io.Writer) error {
 func list(args []string, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet("list", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	file := fs.String("file", "scores.json", "the JSON `file` to keep scores in")
+	var (
+		board = fs.String("board", "easy", "the `board`: easy or hard")
+		limit = fs.Int("limit", 10, "how many scores to show (`N`)")
+		file  = fs.String("file", "scores.json", "the JSON `file` to keep scores in")
+	)
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return err
 		}
 		return usageError{err.Error()}
 	}
+	b := score.Board(*board)
+	if !b.Valid() {
+		return usageError{`-board must be "easy" or "hard"`}
+	}
+	if *limit < 1 {
+		return usageError{"-limit must be at least 1"}
+	}
 
-	scores, err := store.NewFile(*file).All()
+	scores, err := store.NewFile(*file).Top(b, *limit)
 	if err != nil {
 		return err
 	}
 	if len(scores) == 0 {
-		fmt.Fprintln(stdout, "No scores yet.")
+		fmt.Fprintf(stdout, "No scores on the %s board yet.\n", b)
 		return nil
 	}
-	for _, s := range scores {
-		fmt.Fprintf(stdout, "#%d %s, %d moves in %s on %s, %s\n",
-			s.ID, s.Player, s.Moves, score.FormatTime(s.Seconds), s.Board, s.CreatedAt.Local().Format("2006-01-02"))
+
+	// A tabwriter lines up the columns, whatever the length of each name.
+	tw := tabwriter.NewWriter(stdout, 0, 0, 2, ' ', 0)
+	fmt.Fprintln(tw, "#\tPLAYER\tMOVES\tTIME\tDATE")
+	for i, s := range scores {
+		fmt.Fprintf(tw, "%d\t%s\t%d\t%s\t%s\n",
+			i+1, s.Player, s.Moves, score.FormatTime(s.Seconds), s.CreatedAt.Local().Format("2006-01-02"))
 	}
-	return nil
+	return tw.Flush()
 }

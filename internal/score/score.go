@@ -1,9 +1,10 @@
 // Package score describes one result of the memory game and the rules for
-// checking it. It knows nothing about files, databases or HTTP, which makes it
-// easy to test.
+// checking and ranking results. It knows nothing about files, databases or
+// HTTP, which makes it easy to test.
 package score
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 	"time"
@@ -95,6 +96,20 @@ func (s Score) Validate() error {
 		return &FieldError{"seconds", fmt.Sprintf("must be at most %d", MaxSeconds)}
 	}
 	return nil
+}
+
+// Compare ranks two scores, the same way the game does: fewer moves first,
+// then the faster time, then whoever played first. It returns a negative
+// number when a ranks higher than b, a positive number when b ranks higher,
+// and 0 when they are equal. slices.SortFunc uses it to sort a list.
+func Compare(a, b Score) int {
+	if c := cmp.Compare(a.Moves, b.Moves); c != 0 {
+		return c
+	}
+	if c := cmp.Compare(a.Seconds, b.Seconds); c != 0 {
+		return c
+	}
+	return a.CreatedAt.Compare(b.CreatedAt)
 }
 
 // FormatTime shows seconds as minutes and seconds, for example 75 as "1:15".

@@ -1,7 +1,7 @@
 // Command scoreboard adds and lists scores from the terminal.
 //
 //	scoreboard add -player Rama -board easy -moves 12 -seconds 40
-//	scoreboard list
+//	scoreboard list -board easy
 package main
 
 import (
