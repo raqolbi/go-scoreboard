@@ -53,7 +53,8 @@ jobs:
         run: go test -run='^$' -fuzz=FuzzValidate -fuzztime=20s ./internal/score
 
       - name: Lint
-        uses: golangci/golangci-lint-action@v10
+        # A full version number: this action has no v10 tag to follow yet.
+        uses: golangci/golangci-lint-action@v10.0.0
         with:
           version: v2.16
 
