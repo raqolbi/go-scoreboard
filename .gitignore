@@ -5,3 +5,7 @@
 
 # Local scores
 scores.json
+
+# Test coverage
+coverage.out
+coverage.html
