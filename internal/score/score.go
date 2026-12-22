@@ -21,9 +21,6 @@ const (
 	Hard Board = "hard"
 )
 
-// Boards lists every valid board, in the order they are shown.
-var Boards = []Board{Easy, Hard}
-
 // Pairs is the number of pairs on the board: 8 on Easy (4×4), 18 on Hard (6×6).
 // It returns 0 for a board that does not exist.
 func (b Board) Pairs() int {

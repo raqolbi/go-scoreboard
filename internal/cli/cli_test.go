@@ -54,7 +54,9 @@ func TestMistakes(t *testing.T) {
 		{[]string{"add", "-file", file, "-player", "Rama", "-moves", "3"}, 2, "moves: must be at least 8"},
 		{[]string{"add", "-file", file, "-player", "Rama", "-moves", "twelve"}, 2, "invalid value"},
 		{[]string{"add", "-file", file, "-player", "Rama", "Putra", "-moves", "12"}, 2, "put a name with spaces in quotes"},
+		{[]string{"add", "-file", filepath.Join(file, "missing", "scores.json"), "-player", "Rama", "-moves", "12"}, 1, "save scores"},
 		{[]string{"list", "-file", file, "-board", "medium"}, 2, "-board must be"},
+		{[]string{"list", "-file", file, "-limit", "0"}, 2, "-limit must be"},
 	}
 	for _, tt := range tests {
 		code, _, errOut := run(t, tt.args...)

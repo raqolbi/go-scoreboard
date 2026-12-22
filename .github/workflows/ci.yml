@@ -1,6 +1,6 @@
-# Runs on GitHub for every push and pull request: format, vet, lint, tests
-# (with a real PostgreSQL and the race detector) and a check for known
-# security problems in Go and in the packages this project uses.
+# Runs on GitHub for every push and pull request: format, vet, tests (with a
+# real PostgreSQL and the race detector), a short fuzz run, lint, and a check
+# for known security problems in Go and in the packages this project uses.
 name: ci
 
 on:
@@ -30,19 +30,27 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # go.mod says which Go version to use (the toolchain line).
+      # The go line in go.mod says which Go version to use.
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
 
       - name: Formatting
-        run: test -z "$(gofmt -l .)" || { gofmt -l .; echo "run: gofmt -w ."; exit 1; }
+        run: |
+          if [ -n "$(gofmt -l .)" ]; then
+            gofmt -l .
+            echo "Run gofmt -w . and commit the result."
+            exit 1
+          fi
 
       - name: Vet
         run: go vet ./...
 
       - name: Tests
         run: go test -race -count=1 ./...
+
+      - name: Fuzz the score checks
+        run: go test -run='^$' -fuzz=FuzzValidate -fuzztime=20s ./internal/score
 
       - name: Lint
         uses: golangci/golangci-lint-action@v10

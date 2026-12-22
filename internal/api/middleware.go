@@ -13,9 +13,7 @@ import (
 	"time"
 )
 
-// Middleware is a function that wraps a handler: it can do something before
-// and after the request, or answer it itself.
-
+// ctxKey is a type of its own, so no other package can use the same key by accident.
 type ctxKey int
 
 const requestIDKey ctxKey = 0

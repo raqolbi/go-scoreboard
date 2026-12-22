@@ -1,7 +1,6 @@
 # Programs built with go build
 /scoreboard
 /scoreboard-server
-/bin/
 *.exe
 
 # Local scores and settings

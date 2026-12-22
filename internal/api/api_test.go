@@ -211,7 +211,7 @@ func TestRecover(t *testing.T) {
 type failingStore struct{ store.Store }
 
 func (failingStore) Top(context.Context, score.Board, int) ([]score.Score, error) {
-	return nil, errors.New(`pq: relation "scores" does not exist`)
+	return nil, errors.New(`ERROR: relation "scores" does not exist (SQLSTATE 42P01)`)
 }
 func (failingStore) Ping(context.Context) error { return errors.New("connection refused") }
 

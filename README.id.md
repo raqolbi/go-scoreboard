@@ -7,7 +7,7 @@ Server papan skor kecil untuk [game tebak pasangan kartu](https://github.com/raq
 ## Apa ini?
 
 1. **Backend sungguhan.** Ada program command line untuk menambah dan menampilkan skor, dan HTTP API yang bisa menerima skor dari sebuah situs web. Skor disimpan di PostgreSQL. Server memeriksa semua yang diterimanya, mencatat setiap request di log, membatasi seberapa cepat satu alamat boleh mengirim skor, dan berhenti dengan rapi. Kebiasaan yang sama dipakai di backend Go yang berjalan di produksi.
-2. **Proyek untuk dipelajari.** Ini aplikasi contoh untuk seri *Belajar Go dari Nol* di [raqolbi.my.id](https://raqolbi.my.id/id/), untuk pembaca yang belum pernah memprogram. Setiap file dijelaskan lewat komentar yang ditulis untuk pemula (dalam bahasa Inggris).
+2. **Proyek untuk dipelajari.** Ini aplikasi contoh untuk seri [Belajar Go dari Nol](https://raqolbi.my.id/id/notes/series/go/) di raqolbi.my.id, untuk pembaca yang belum pernah memprogram. Setiap file dijelaskan lewat komentar yang ditulis untuk pemula (dalam bahasa Inggris).
 
 Proyek ini hanya memakai library bawaan Go, ditambah satu driver untuk berbicara dengan PostgreSQL ([pgx](https://github.com/jackc/pgx)). Tanpa framework web.
 
@@ -121,9 +121,11 @@ compose.yaml             PostgreSQL untuk komputer Anda sendiri
 
 `internal/score` tidak tahu apa-apa tentang HTTP atau database, dan `internal/store` punya satu interface dengan tiga implementasi. Pemisahan itulah yang membuat setiap bagian bisa diuji sendiri-sendiri.
 
+Untuk tur terpandu, dari request yang tiba sampai baris di database, baca [docs/cara-kerja.md](docs/cara-kerja.md).
+
 ## Menaruhnya di server
 
-`deploy/` berisi yang dibutuhkan server Linux: build satu file dengan `CGO_ENABLED=0 GOOS=linux go build -o scoreboard-server ./cmd/scoreboard-server`, salin ke server, lalu pakai `scoreboard.service` (systemd menjaganya tetap jalan), `env.example` (pengaturan), dan `Caddyfile` (HTTPS di depannya). Setiap file menjelaskan dirinya sendiri.
+`deploy/` berisi yang dibutuhkan server Linux: build satu file dengan `CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o scoreboard-server ./cmd/scoreboard-server`, salin ke server, lalu pakai `scoreboard.service` (systemd menjaganya tetap jalan), `env.example` (pengaturan), dan `Caddyfile` (HTTPS di depannya). Setiap file menjelaskan dirinya sendiri, dan [Build dan deploy](https://raqolbi.my.id/id/notes/go-build-and-deploy/) memandu setiap langkahnya.
 
 ## Lisensi
 

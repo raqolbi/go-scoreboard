@@ -7,7 +7,7 @@ A small leaderboard server for the [memory card game](https://github.com/raqolbi
 ## What is this?
 
 1. **A real backend.** A command line tool to add and list scores, and an HTTP API that a website can send scores to. It stores them in PostgreSQL, checks everything it receives, logs every request, limits how fast one address can send scores, and shuts down cleanly. These are the same habits used in Go backends that run in production.
-2. **A project to learn from.** It is the example app for the series *Go from Scratch* on [raqolbi.my.id](https://raqolbi.my.id), for readers who have never programmed before. Every file explains itself with comments written for beginners.
+2. **A project to learn from.** It is the example app for the series [Go from Scratch](https://raqolbi.my.id/notes/series/go/) on raqolbi.my.id, for readers who have never programmed before. Every file explains itself with comments written for beginners.
 
 It uses only Go's standard library, plus one driver to talk to PostgreSQL ([pgx](https://github.com/jackc/pgx)). No web framework.
 
@@ -121,9 +121,11 @@ compose.yaml             PostgreSQL for your own computer
 
 `internal/score` knows nothing about HTTP or databases, and `internal/store` has one interface with three implementations. That split is what makes every part testable on its own.
 
+For a guided tour, from a request arriving to a row in the database, read [docs/how-it-works.md](docs/how-it-works.md).
+
 ## Putting it on a server
 
-`deploy/` has what a Linux server needs: build one file with `CGO_ENABLED=0 GOOS=linux go build -o scoreboard-server ./cmd/scoreboard-server`, copy it to the server, and use `scoreboard.service` (systemd keeps it running), `env.example` (the settings) and `Caddyfile` (HTTPS in front of it). Each file explains itself.
+`deploy/` has what a Linux server needs: build one file with `CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o scoreboard-server ./cmd/scoreboard-server`, copy it to the server, and use `scoreboard.service` (systemd keeps it running), `env.example` (the settings) and `Caddyfile` (HTTPS in front of it). Each file explains itself, and [Build and deploy](https://raqolbi.my.id/notes/go-build-and-deploy/) walks through every step.
 
 ## License
 
