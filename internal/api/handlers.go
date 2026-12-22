@@ -32,15 +32,15 @@ func (s *Server) handleAddScore(w http.ResponseWriter, r *http.Request) {
 	if err := dec.Decode(&req); err != nil {
 		var tooBig *http.MaxBytesError
 		if errors.As(err, &tooBig) {
-			s.writeError(w, http.StatusRequestEntityTooLarge, "the request body is too large", "")
+			s.writeError(w, r, http.StatusRequestEntityTooLarge, "the request body is too large", "")
 			return
 		}
-		s.writeError(w, http.StatusBadRequest, "the request body is not a valid score: "+err.Error(), "")
+		s.writeError(w, r, http.StatusBadRequest, "the request body is not a valid score: "+err.Error(), "")
 		return
 	}
 	// Anything after the first JSON value is a mistake too.
 	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
-		s.writeError(w, http.StatusBadRequest, "the request body must contain one JSON object", "")
+		s.writeError(w, r, http.StatusBadRequest, "the request body must contain one JSON object", "")
 		return
 	}
 
@@ -48,10 +48,10 @@ func (s *Server) handleAddScore(w http.ResponseWriter, r *http.Request) {
 	if err := sc.Validate(); err != nil {
 		var fe *score.FieldError
 		if errors.As(err, &fe) {
-			s.writeError(w, http.StatusUnprocessableEntity, fe.Error(), fe.Field)
+			s.writeError(w, r, http.StatusUnprocessableEntity, fe.Error(), fe.Field)
 			return
 		}
-		s.writeError(w, http.StatusUnprocessableEntity, err.Error(), "")
+		s.writeError(w, r, http.StatusUnprocessableEntity, err.Error(), "")
 		return
 	}
 
@@ -76,7 +76,7 @@ func (s *Server) handleTopScores(w http.ResponseWriter, r *http.Request) {
 		board = score.Easy
 	}
 	if !board.Valid() {
-		s.writeError(w, http.StatusBadRequest, `board must be "easy" or "hard"`, "board")
+		s.writeError(w, r, http.StatusBadRequest, `board must be "easy" or "hard"`, "board")
 		return
 	}
 
@@ -84,7 +84,7 @@ func (s *Server) handleTopScores(w http.ResponseWriter, r *http.Request) {
 	if v := r.URL.Query().Get("limit"); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil || n < 1 || n > 100 {
-			s.writeError(w, http.StatusBadRequest, "limit must be a whole number from 1 to 100", "limit")
+			s.writeError(w, r, http.StatusBadRequest, "limit must be a whole number from 1 to 100", "limit")
 			return
 		}
 		limit = n

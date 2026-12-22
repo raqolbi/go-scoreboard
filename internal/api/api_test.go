@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -13,16 +14,21 @@ import (
 	"github.com/raqolbi/go-scoreboard/internal/store"
 )
 
-func newTestServer(t *testing.T) http.Handler {
+func newTestServer(t *testing.T, opts Options) (*Server, http.Handler) {
 	t.Helper()
-	return New(store.NewMemory()).Handler()
+	log := slog.New(slog.DiscardHandler)
+	s := New(store.NewMemory(), log, opts)
+	return s, s.Handler()
 }
 
 // do sends one request to the handler and returns the recorded response.
-func do(h http.Handler, method, target, body string) *httptest.ResponseRecorder {
+func do(h http.Handler, method, target, body string, headers ...string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, target, strings.NewReader(body))
 	if body != "" {
 		req.Header.Set("Content-Type", "application/json")
+	}
+	for i := 0; i+1 < len(headers); i += 2 {
+		req.Header.Set(headers[i], headers[i+1])
 	}
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
@@ -47,7 +53,7 @@ func TestAddScore(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			h := newTestServer(t)
+			_, h := newTestServer(t, Options{})
 			rec := do(h, "POST", "/scores", tt.body)
 			if rec.Code != tt.status {
 				t.Fatalf("status = %d, want %d; body %s", rec.Code, tt.status, rec.Body)
@@ -66,15 +72,15 @@ func TestAddScore(t *testing.T) {
 			if err := json.NewDecoder(rec.Body).Decode(&e); err != nil {
 				t.Fatal(err)
 			}
-			if e.Error == "" || e.Field != tt.field {
-				t.Errorf("error body = %+v, want field %q", e, tt.field)
+			if e.Error == "" || e.Field != tt.field || e.RequestID == "" {
+				t.Errorf("error body = %+v, want field %q and a request ID", e, tt.field)
 			}
 		})
 	}
 }
 
 func TestTopScores(t *testing.T) {
-	h := newTestServer(t)
+	_, h := newTestServer(t, Options{})
 	for _, body := range []string{
 		`{"player":"slow","board":"easy","moves":10,"seconds":90}`,
 		`{"player":"best","board":"easy","moves":9,"seconds":60}`,
@@ -107,6 +113,49 @@ func TestTopScores(t *testing.T) {
 	}
 }
 
+func TestCORS(t *testing.T) {
+	_, h := newTestServer(t, Options{AllowedOrigins: []string{"https://raqolbi.my.id"}})
+
+	pre := do(h, "OPTIONS", "/scores", "", "Origin", "https://raqolbi.my.id", "Access-Control-Request-Method", "POST")
+	if pre.Code != http.StatusNoContent || pre.Header().Get("Access-Control-Allow-Origin") != "https://raqolbi.my.id" {
+		t.Errorf("allowed preflight: %d %v", pre.Code, pre.Header())
+	}
+	bad := do(h, "OPTIONS", "/scores", "", "Origin", "https://evil.example", "Access-Control-Request-Method", "POST")
+	if bad.Code != http.StatusForbidden || bad.Header().Get("Access-Control-Allow-Origin") != "" {
+		t.Errorf("other website's preflight: %d %v", bad.Code, bad.Header())
+	}
+	get := do(h, "GET", "/scores", "", "Origin", "https://raqolbi.my.id")
+	if get.Header().Get("Access-Control-Allow-Origin") != "https://raqolbi.my.id" {
+		t.Errorf("GET from the allowed website lacks the CORS header")
+	}
+}
+
+func TestRequestID(t *testing.T) {
+	_, h := newTestServer(t, Options{})
+	if id := do(h, "GET", "/healthz", "").Header().Get("X-Request-Id"); len(id) != 16 {
+		t.Errorf("new ID = %q", id)
+	}
+	if id := do(h, "GET", "/healthz", "", "X-Request-Id", "from-the-proxy-123").Header().Get("X-Request-Id"); id != "from-the-proxy-123" {
+		t.Errorf("kept ID = %q", id)
+	}
+	if id := do(h, "GET", "/healthz", "", "X-Request-Id", "bad id\n").Header().Get("X-Request-Id"); id == "bad id\n" {
+		t.Error("an unsafe ID must be replaced")
+	}
+}
+
+// panicStore crashes on every call, to test withRecover.
+type panicStore struct{ store.Store }
+
+func (panicStore) Top(score.Board, int) ([]score.Score, error) { panic("boom") }
+
+func TestRecover(t *testing.T) {
+	s := New(panicStore{}, slog.New(slog.DiscardHandler), Options{})
+	rec := do(s.Handler(), "GET", "/scores", "")
+	if rec.Code != http.StatusInternalServerError {
+		t.Errorf("status = %d, want 500", rec.Code)
+	}
+}
+
 // failingStore fails like a broken database, to test error answers.
 type failingStore struct{ store.Store }
 
@@ -115,7 +164,8 @@ func (failingStore) Top(score.Board, int) ([]score.Score, error) {
 }
 
 func TestFailingStore(t *testing.T) {
-	h := New(failingStore{}).Handler()
+	s := New(failingStore{}, slog.New(slog.DiscardHandler), Options{})
+	h := s.Handler()
 
 	rec := do(h, "GET", "/scores", "")
 	body, _ := io.ReadAll(rec.Body)
