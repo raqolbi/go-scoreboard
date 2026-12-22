@@ -1,11 +1,68 @@
 package api
 
 import (
+	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
 	"strconv"
 
 	"github.com/raqolbi/go-scoreboard/internal/score"
 )
+
+// maxBodyBytes is far more than a score needs, and small enough that nobody can
+// tie up the server by sending a huge body.
+const maxBodyBytes = 1 << 10 // 1 KiB
+
+// scoreRequest is what a client sends. It has only the fields a player may set:
+// ID and CreatedAt come from the store, never from the client.
+type scoreRequest struct {
+	Player  string      `json:"player"`
+	Board   score.Board `json:"board"`
+	Moves   int         `json:"moves"`
+	Seconds int         `json:"seconds"`
+}
+
+func (s *Server) handleAddScore(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+
+	var req scoreRequest
+	if err := dec.Decode(&req); err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			s.writeError(w, http.StatusRequestEntityTooLarge, "the request body is too large", "")
+			return
+		}
+		s.writeError(w, http.StatusBadRequest, "the request body is not a valid score: "+err.Error(), "")
+		return
+	}
+	// Anything after the first JSON value is a mistake too.
+	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		s.writeError(w, http.StatusBadRequest, "the request body must contain one JSON object", "")
+		return
+	}
+
+	sc := score.Score{Player: req.Player, Board: req.Board, Moves: req.Moves, Seconds: req.Seconds}
+	if err := sc.Validate(); err != nil {
+		var fe *score.FieldError
+		if errors.As(err, &fe) {
+			s.writeError(w, http.StatusUnprocessableEntity, fe.Error(), fe.Field)
+			return
+		}
+		s.writeError(w, http.StatusUnprocessableEntity, err.Error(), "")
+		return
+	}
+
+	saved, err := s.store.Add(sc.Clean())
+	if err != nil {
+		s.serverError(w, r, err)
+		return
+	}
+	w.Header().Set("Location", "/scores?board="+string(saved.Board))
+	s.writeJSON(w, http.StatusCreated, saved)
+}
 
 // topResponse is the body of GET /scores.
 type topResponse struct {

@@ -22,6 +22,7 @@ func New(s store.Store) *Server {
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /scores", s.handleTopScores)
+	mux.HandleFunc("POST /scores", s.handleAddScore)
 	mux.HandleFunc("GET /healthz", s.handleHealth)
 	return mux
 }
