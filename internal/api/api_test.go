@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/raqolbi/go-scoreboard/internal/score"
 	"github.com/raqolbi/go-scoreboard/internal/store"
@@ -114,6 +115,55 @@ func TestTopScores(t *testing.T) {
 	}
 }
 
+func TestRateLimit(t *testing.T) {
+	_, h := newTestServer(t, Options{SubmitsPerMinute: 2})
+	body := `{"player":"Rama","board":"easy","moves":12,"seconds":40}`
+	for i := range 2 {
+		if rec := do(h, "POST", "/scores", body); rec.Code != http.StatusCreated {
+			t.Fatalf("score %d: status %d", i+1, rec.Code)
+		}
+	}
+	rec := do(h, "POST", "/scores", body)
+	if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") == "" {
+		t.Errorf("third score: status %d, Retry-After %q", rec.Code, rec.Header().Get("Retry-After"))
+	}
+	// Reading the board is not limited.
+	if rec := do(h, "GET", "/scores", ""); rec.Code != http.StatusOK {
+		t.Errorf("GET after limit = %d", rec.Code)
+	}
+}
+
+func TestLimiterWindow(t *testing.T) {
+	now := time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC)
+	l := newLimiter(1, time.Minute, func() time.Time { return now })
+	if ok, _ := l.allow("a"); !ok {
+		t.Fatal("first request refused")
+	}
+	if ok, wait := l.allow("a"); ok || wait != "61" {
+		t.Errorf("second request: ok=%v wait=%q", ok, wait)
+	}
+	if ok, _ := l.allow("b"); !ok {
+		t.Error("another address must have its own count")
+	}
+	now = now.Add(time.Minute)
+	if ok, _ := l.allow("a"); !ok {
+		t.Error("a new window must start after a minute")
+	}
+}
+
+func TestClientIP(t *testing.T) {
+	req := httptest.NewRequest("GET", "/", nil)
+	req.RemoteAddr = "127.0.0.1:5555"
+	req.Header.Set("X-Forwarded-For", "6.6.6.6, 203.0.113.7")
+
+	if ip := (&Server{}).clientIP(req); ip != "127.0.0.1" {
+		t.Errorf("without TrustProxy got %q, want the connection's address", ip)
+	}
+	if ip := (&Server{opts: Options{TrustProxy: true}}).clientIP(req); ip != "203.0.113.7" {
+		t.Errorf("with TrustProxy got %q, want the address the proxy added", ip)
+	}
+}
+
 func TestCORS(t *testing.T) {
 	_, h := newTestServer(t, Options{AllowedOrigins: []string{"https://raqolbi.my.id"}})
 
@@ -157,12 +207,13 @@ func TestRecover(t *testing.T) {
 	}
 }
 
-// failingStore fails like a broken database, to test error answers.
+// failingStore fails like a broken database, to test /readyz and error answers.
 type failingStore struct{ store.Store }
 
 func (failingStore) Top(context.Context, score.Board, int) ([]score.Score, error) {
 	return nil, errors.New(`ERROR: relation "scores" does not exist (SQLSTATE 42P01)`)
 }
+func (failingStore) Ping(context.Context) error { return errors.New("connection refused") }
 
 func TestFailingStore(t *testing.T) {
 	s := New(failingStore{}, slog.New(slog.DiscardHandler), Options{})
@@ -173,7 +224,10 @@ func TestFailingStore(t *testing.T) {
 	if rec.Code != http.StatusInternalServerError || strings.Contains(string(body), "relation") {
 		t.Errorf("server error must not leak details: %d %s", rec.Code, body)
 	}
+	if rec := do(h, "GET", "/readyz", ""); rec.Code != http.StatusServiceUnavailable {
+		t.Errorf("/readyz = %d, want 503", rec.Code)
+	}
 	if rec := do(h, "GET", "/healthz", ""); rec.Code != http.StatusOK {
-		t.Errorf("/healthz = %d, want 200 even when the store is broken", rec.Code)
+		t.Errorf("/healthz = %d, want 200 even when the database is down", rec.Code)
 	}
 }

@@ -1,11 +1,13 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/raqolbi/go-scoreboard/internal/score"
 )
@@ -102,4 +104,19 @@ func (s *Server) handleTopScores(w http.ResponseWriter, r *http.Request) {
 // to see whether the server is alive.
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	s.writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+// handleReady also checks the database. A load balancer uses it to decide
+// whether to send traffic here.
+func (s *Server) handleReady(w http.ResponseWriter, r *http.Request) {
+	if p, ok := s.store.(Pinger); ok {
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+		if err := p.Ping(ctx); err != nil {
+			s.log.WarnContext(r.Context(), "not ready", "error", err)
+			s.writeJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "unavailable"})
+			return
+		}
+	}
+	s.writeJSON(w, http.StatusOK, map[string]string{"status": "ready"})
 }

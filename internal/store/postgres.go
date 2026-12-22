@@ -65,3 +65,8 @@ func (p *Postgres) Top(ctx context.Context, board score.Board, limit int) ([]sco
 	}
 	return result, nil
 }
+
+// Ping checks that the database still answers. The server's /readyz uses it.
+func (p *Postgres) Ping(ctx context.Context) error {
+	return p.db.PingContext(ctx)
+}
