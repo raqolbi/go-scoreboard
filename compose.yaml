@@ -1,0 +1,22 @@
+# PostgreSQL for working on your own computer: `docker compose up -d` starts it,
+# `docker compose down` stops it. The data stays in the "pgdata" volume.
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: scoreboard
+      POSTGRES_PASSWORD: scoreboard
+      POSTGRES_DB: scoreboard
+    ports:
+      # Only reachable from this computer, not from the network around it.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U scoreboard"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  pgdata:

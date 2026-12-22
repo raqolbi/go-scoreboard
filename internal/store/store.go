@@ -1,6 +1,6 @@
 // Package store keeps scores. The rest of the program only knows the Store
-// interface, so the same code works with either of the two kinds below:
-// Memory (for tests) and File (for the command line).
+// interface, so the same code works with any of the three kinds below:
+// Memory (for tests), File (for the command line) and Postgres (for the server).
 package store
 
 import (

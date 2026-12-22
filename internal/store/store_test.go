@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/raqolbi/go-scoreboard/internal/db/dbtest"
 	"github.com/raqolbi/go-scoreboard/internal/score"
 )
 
@@ -17,6 +18,8 @@ func TestMemory(t *testing.T) { checkStore(t, NewMemory()) }
 func TestFile(t *testing.T) {
 	checkStore(t, NewFile(filepath.Join(t.TempDir(), "scores.json")))
 }
+
+func TestPostgres(t *testing.T) { checkStore(t, NewPostgres(dbtest.New(t))) }
 
 func checkStore(t *testing.T, s Store) {
 	t.Helper()

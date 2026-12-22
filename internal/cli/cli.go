@@ -10,8 +10,10 @@ import (
 	"io"
 	"text/tabwriter"
 
+	"github.com/raqolbi/go-scoreboard/internal/db"
 	"github.com/raqolbi/go-scoreboard/internal/score"
 	"github.com/raqolbi/go-scoreboard/internal/store"
+	"github.com/raqolbi/go-scoreboard/migrations"
 )
 
 const usage = `scoreboard keeps the best scores of the memory game.
@@ -20,8 +22,8 @@ Usage:
   scoreboard add  -player NAME -board easy|hard -moves N -seconds N
   scoreboard list [-board easy|hard] [-limit N]
 
-Both commands use scores.json in the current folder. Use -file to choose
-another file.
+Both commands save to scores.json in the current folder. Use -file to choose
+another file, or -db with a PostgreSQL address to use a database instead.
 `
 
 // Exit codes: 0 means success. 2 is the usual code for a mistake in how the
@@ -73,18 +75,31 @@ type usageError struct{ msg string }
 
 func (e usageError) Error() string { return e.msg }
 
-// storeFlags adds -file to a command and opens the chosen store.
+// storeFlags adds -file and -db to a command and opens the chosen store.
 type storeFlags struct {
 	file string
+	db   string
 }
 
 func (sf *storeFlags) register(fs *flag.FlagSet) {
 	fs.StringVar(&sf.file, "file", "scores.json", "the JSON `file` to keep scores in")
+	fs.StringVar(&sf.db, "db", "", "a PostgreSQL `address` to use instead of a file")
 }
 
-// open returns the store to use. Commands only see the Store interface.
-func (sf *storeFlags) open() store.Store {
-	return store.NewFile(sf.file)
+// open returns the store and a function to call when done with it.
+func (sf *storeFlags) open(ctx context.Context) (store.Store, func(), error) {
+	if sf.db == "" {
+		return store.NewFile(sf.file), func() {}, nil
+	}
+	pool, err := db.Open(ctx, sf.db)
+	if err != nil {
+		return nil, nil, err
+	}
+	if _, err := db.Migrate(ctx, pool, migrations.FS); err != nil {
+		pool.Close()
+		return nil, nil, err
+	}
+	return store.NewPostgres(pool), func() { pool.Close() }, nil
 }
 
 func add(ctx context.Context, args []string, stdout, stderr io.Writer) error {
@@ -113,7 +128,13 @@ func add(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		return usageError{err.Error()}
 	}
 
-	saved, err := sf.open().Add(ctx, s.Clean())
+	st, done, err := sf.open(ctx)
+	if err != nil {
+		return err
+	}
+	defer done()
+
+	saved, err := st.Add(ctx, s.Clean())
 	if err != nil {
 		return err
 	}
@@ -145,7 +166,13 @@ func list(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		return usageError{"-limit must be at least 1"}
 	}
 
-	scores, err := sf.open().Top(ctx, b, *limit)
+	st, done, err := sf.open(ctx)
+	if err != nil {
+		return err
+	}
+	defer done()
+
+	scores, err := st.Top(ctx, b, *limit)
 	if err != nil {
 		return err
 	}
