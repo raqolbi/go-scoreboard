@@ -1,0 +1,65 @@
+package score
+
+import (
+	"errors"
+	"strings"
+	"testing"
+)
+
+func TestValidate(t *testing.T) {
+	ok := Score{Player: "Rama", Board: Easy, Moves: 12, Seconds: 40}
+
+	// Each case changes one thing about a good score and says which field
+	// should be reported. An empty field means the score must pass.
+	tests := []struct {
+		name  string
+		edit  func(s *Score)
+		field string
+	}{
+		{"good score", func(s *Score) {}, ""},
+		{"name with spaces around it", func(s *Score) { s.Player = "  Rama  " }, ""},
+		{"fewest possible moves", func(s *Score) { s.Moves = 8 }, ""},
+		{"hard board", func(s *Score) { s.Board = Hard; s.Moves = 18 }, ""},
+		{"no name", func(s *Score) { s.Player = "   " }, "player"},
+		{"name too long", func(s *Score) { s.Player = strings.Repeat("a", 21) }, "player"},
+		{"20 letters is fine", func(s *Score) { s.Player = strings.Repeat("é", 20) }, ""},
+		{"broken text", func(s *Score) { s.Player = "\xff" }, "player"},
+		{"unknown board", func(s *Score) { s.Board = "medium" }, "board"},
+		{"fewer moves than pairs", func(s *Score) { s.Moves = 7 }, "moves"},
+		{"fewer moves than pairs on hard", func(s *Score) { s.Board = Hard; s.Moves = 17 }, "moves"},
+		{"too many moves", func(s *Score) { s.Moves = MaxMoves + 1 }, "moves"},
+		{"negative time", func(s *Score) { s.Seconds = -1 }, "seconds"},
+		{"too much time", func(s *Score) { s.Seconds = MaxSeconds + 1 }, "seconds"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := ok
+			tt.edit(&s)
+			err := s.Validate()
+
+			if tt.field == "" {
+				if err != nil {
+					t.Fatalf("expected no error, got %v", err)
+				}
+				return
+			}
+			var fe *FieldError
+			if !errors.As(err, &fe) {
+				t.Fatalf("expected a *FieldError for %q, got %v", tt.field, err)
+			}
+			if fe.Field != tt.field {
+				t.Errorf("expected field %q, got %q (%v)", tt.field, fe.Field, err)
+			}
+		})
+	}
+}
+
+func TestFormatTime(t *testing.T) {
+	tests := map[int]string{0: "0:00", 9: "0:09", 75: "1:15", 600: "10:00"}
+	for seconds, want := range tests {
+		if got := FormatTime(seconds); got != want {
+			t.Errorf("FormatTime(%d) = %q, want %q", seconds, got, want)
+		}
+	}
+}
